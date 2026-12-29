@@ -1,0 +1,111 @@
+CODEX RECOVERY USB - OFFLINE AI UPGRADE
+======================================
+
+For the existing x86-64 Arch recovery USB built by the Windows v2 installer.
+This is an in-place upgrade, not a disk image. DO NOT use Rufus to flash it.
+It does not format, repartition, mount internal drives, or install a bootloader.
+Back up the USB first; normal Arch package upgrades may update its kernel and
+initramfs, and package hooks may run. A full system upgrade is necessary to
+avoid an unsupported partial upgrade. Do not proceed if you cannot accept this.
+
+INSTALL (internet connection needed once)
+1. Extract this ZIP on Windows. Copy Codex-Recovery-Offline-Upgrade.sh to a
+   second USB stick (FAT32 works). Do not replace or format the recovery USB.
+2. Boot the existing recovery USB as usual. Connect wired Ethernet.
+3. Press Ctrl+Alt+F2 and sign in as root with the USB root password.
+4. Insert the second stick. Identify its partition:
+       lsblk -o NAME,SIZE,MODEL,TRAN,FSTYPE,MOUNTPOINTS
+   Identify it by model and capacity. DO NOT guess device names.
+   The existing recovery USB contains / and /boot; do not select it.
+5. Mount ONLY the second stick's partition read-only, replacing /dev/sdX1
+   with its real device path (do not type sdX1 literally):
+       mkdir -p /mnt/transfer
+       mount -o ro /dev/sdX1 /mnt/transfer
+6. Run:
+       bash /mnt/transfer/Codex-Recovery-Offline-Upgrade.sh
+   Review the displayed root device; type UPGRADE and confirm pacman's
+   transaction if asked. If optional 8B fits, choose y or N.
+   Model downloads are resumable and checked against published SHA-256s.
+   The installer leaves 1.5 GiB free as a model-download reserve, and
+   requires additional space for packages. Full upgrades can use additional
+   space; review pacman's size estimates too. 4B is ~2.5 GB; 8B ~5.03 GB.
+7. Once complete, unmount the transfer stick and reboot:
+       umount /mnt/transfer
+       reboot
+   Remove the transfer stick. The original USB should show the new menu.
+
+TESTING
+1. Menu option 6 runs strict action validator tests and a real local 4B API
+   smoke test. Model loading can take several minutes on a slow USB.
+2. Disconnect Ethernet, select 2 and ask:
+       Inspect my disks and tell me which disk is the boot USB.
+   Read-only diagnostic output appears before the AI answer.
+3. Ask:
+       Propose a safe plan for diagnosing a missing Windows EFI partition.
+   Any proposed repair is shown only after you type REVIEW if classified
+   as a repair. No model-generated shell command is ever executed, even
+   after approval. Treat all advice as unverified; only perform manually
+   after verifying the target and backup. Windows bcdboot requires WinRE.
+4. Choose option 4 for the deterministic inventory (no model needed).
+5. Reconnect Ethernet and choose option 1 to confirm original Codex login.
+6. Choose 3 to run 8B if downloaded; it requires more available RAM.
+
+AGENT SAFETY AND LIMITATIONS
+- Runs as non-root rescue user; refuses root. CPU-only, no GPU drivers.
+- Local llama-server listens on 127.0.0.1 with a per-session random API key.
+- A Python stdlib client requests structured JSON; validates exact action
+  names/types and tool IDs. Tools map to immutable argument lists, no shell
+  interpolation or arbitrary arguments. Diagnostic output is bounded.
+- No automated privileged repair. User explicitly reviews repair plans and
+  must perform any approved repair manually in a separate terminal. The
+  model may misclassify a suggestion, but all free-text output is inert.
+- lsblk, findmnt, df, free, lscpu, ip, journalctl and uname are available.
+  Permissions may hide some logs or hardware details. For SMART/NVMe/UEFI
+  checks, separately investigate as root and paste only non-sensitive data.
+- No network is necessary for local inference. No conversation is uploaded
+  by the offline agent. Model processes and logs are terminated/closed on
+  exit; no offline chat history is intentionally written to disk.
+- Context is 8192 tokens; recent chat is retained, diagnostic evidence is
+  truncated and step-limited. Small models can be wrong. Use /reset to
+  clear context. /tools lists accepted IDs; /quit returns to the menu.
+- Runtime uses conservative minimum free RAM: 6000 MiB (4B), 10000 MiB (8B).
+  An 8 GB / 16 GB system respectively is a practical starting point.
+- If the model returns invalid output, the agent rejects it rather than
+  executing anything. If an error persists, share the error, not passwords,
+  secrets or device login codes. Try menu option 4 independent of the AI.
+
+ROLLBACK
+Boot from the recovery USB, log in as root, mount the transfer stick
+read-only as above, and run:
+    bash /mnt/transfer/Codex-Recovery-Offline-Upgrade.sh --rollback
+Type RESTORE to return to automatic online Codex launch. This restores the
+original exact startup profile if it has not been manually edited. Models
+and installed packages remain; rollback does NOT downgrade Arch packages.
+You can still run recovery-menu manually as rescue. The original
+/usr/local/bin/start-codex-recovery is never replaced by this installer.
+
+DESIGN / SOURCES
+Arch packages llama-cpp, ggml (required dependency), python, curl;
+no pip packages, Docker, Ollama, CUDA, or desktop.
+https://archlinux.org/packages/extra/x86_64/llama-cpp/
+https://archlinux.org/packages/extra/x86_64/ggml/
+https://github.com/ggml-org/llama.cpp/blob/master/tools/server/README.md
+Qwen official GGUF files (Apache 2.0):
+https://huggingface.co/Qwen/Qwen3-4B-GGUF/blob/main/Qwen3-4B-Q4_K_M.gguf
+https://huggingface.co/Qwen/Qwen3-8B-GGUF/blob/main/Qwen3-8B-Q4_K_M.gguf
+
+Codex --oss is supported with Ollama and LM Studio integrations, but those
+bring additional dependencies and tool compatibility is model-dependent.
+See https://github.com/openai/codex/tree/main/codex-rs/ollama and
+https://github.com/openai/codex/tree/main/codex-rs/lmstudio.
+llama.cpp also supports native function calling; the smaller dedicated
+agent instead uses JSON schema and a strict local allowlist to reduce the
+risk of unexpected shell actions from a small model. Online Codex is
+unchanged and its original approval policy still applies.
+
+VALIDATION
+Bash syntax, Python compilation, validation tests, and ZIP integrity
+checked in a Linux workspace. Actual package installation, download,
+boot, model inference and GPU avoidance on the physical recovery USB
+have not been tested. The installer will stop on errors; do not bypass
+disk-identity checks, signatures or checksum failures.
